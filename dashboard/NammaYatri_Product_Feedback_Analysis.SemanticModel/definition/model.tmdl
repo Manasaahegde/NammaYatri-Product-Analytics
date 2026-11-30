@@ -1,0 +1,27 @@
+model Model
+	culture: en-IN
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-IN
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["reviews_analysis_master (2)","reviews_theme_improved","ReviewThemes"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table DateTableTemplate_f7209f6c-704f-4c7b-833f-8f1ae48db80a
+ref table reviews_theme_improved
+ref table LocalDateTable_2ff7d698-e47c-4f94-9d7a-d1a07504e440
+ref table LocalDateTable_03561d4b-5f3e-44b8-971e-b8deca8582cb
+ref table 'reviews_analysis_master (2)'
+ref table LocalDateTable_386b80a5-d9a9-458d-8687-db8ba38d3ab5
+ref table LocalDateTable_5ba78fe0-13f2-49c3-ace2-f39d0709ff91
+ref table ReviewThemes
+ref table Recommendations
+
+ref cultureInfo en-IN
+

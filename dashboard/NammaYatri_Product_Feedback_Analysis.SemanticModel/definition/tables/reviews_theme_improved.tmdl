@@ -1,0 +1,136 @@
+table reviews_theme_improved
+	lineageTag: 7ee2dd40-8660-44cb-83a7-6db0055c1ee3
+
+	column app
+		dataType: string
+		lineageTag: 252d9c49-81c8-48df-b39d-820fc247510d
+		summarizeBy: none
+		sourceColumn: app
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_id
+		dataType: string
+		lineageTag: 01cb1023-4991-4f4e-9373-3d3217919f2e
+		summarizeBy: none
+		sourceColumn: review_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column rating
+		dataType: int64
+		formatString: 0
+		lineageTag: 63228032-fc41-4bf9-bfdb-6c4d0722e0c7
+		summarizeBy: sum
+		sourceColumn: rating
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_text
+		dataType: string
+		lineageTag: 65fa597c-9747-49c2-9cef-5ec993a4c952
+		summarizeBy: none
+		sourceColumn: review_text
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_date
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6bec4084-6f4f-4068-9574-31be6454871e
+		summarizeBy: none
+		sourceColumn: review_date
+
+		variation Variation
+			isDefault
+			relationship: 11248629-6f08-42db-aee8-a1f950aa5f33
+			defaultHierarchy: LocalDateTable_2ff7d698-e47c-4f94-9d7a-d1a07504e440.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column app_version
+		dataType: string
+		lineageTag: 0146e1dd-a3d8-4ec7-b7bc-0c2cceb3e8f5
+		summarizeBy: none
+		sourceColumn: app_version
+
+		annotation SummarizationSetBy = Automatic
+
+	column language
+		dataType: string
+		lineageTag: 782c6aeb-3bf6-4ec7-8fc2-27c8a5179536
+		summarizeBy: none
+		sourceColumn: language
+
+		annotation SummarizationSetBy = Automatic
+
+	column collected_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 2d332508-d568-4fba-be16-502c0f0c3855
+		summarizeBy: none
+		sourceColumn: collected_at
+
+		variation Variation
+			isDefault
+			relationship: ef7fd9d2-ceb3-4a0a-bed6-14115832f5d6
+			defaultHierarchy: LocalDateTable_03561d4b-5f3e-44b8-971e-b8deca8582cb.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_month
+		dataType: string
+		lineageTag: c02ea6ce-0e4e-404a-8388-6415c64e21ee
+		summarizeBy: none
+		sourceColumn: year_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column suitable_for_themes
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: fc75bd49-2362-4435-90aa-867cb5a4d5d7
+		summarizeBy: none
+		sourceColumn: suitable_for_themes
+
+		annotation SummarizationSetBy = Automatic
+
+	column matched_themes
+		dataType: string
+		lineageTag: 817a0ba6-5555-4aed-bb13-1ec9648b2007
+		summarizeBy: none
+		sourceColumn: matched_themes
+
+		annotation SummarizationSetBy = Automatic
+
+	column theme_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 7ef7b481-a3cd-497c-b9f6-8e92d0c78a1e
+		summarizeBy: sum
+		sourceColumn: theme_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column classification_status
+		dataType: string
+		lineageTag: fa6807e5-a7c1-4fed-8cd6-e24790535b3c
+		summarizeBy: none
+		sourceColumn: classification_status
+
+		annotation SummarizationSetBy = Automatic
+
+	partition reviews_theme_improved = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("D:\Tech-Portfolio\NammaYatri-Product-Analytics\data\processed\reviews_theme_improved.csv"),[Delimiter=",", Columns=13, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"app", type text}, {"review_id", type text}, {"rating", Int64.Type}, {"review_text", type text}, {"review_date", type datetime}, {"app_version", type text}, {"language", type text}, {"collected_at", type datetime}, {"year_month", type text}, {"suitable_for_themes", type logical}, {"matched_themes", type text}, {"theme_count", Int64.Type}, {"classification_status", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

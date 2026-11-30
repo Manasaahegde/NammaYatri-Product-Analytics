@@ -1,0 +1,18 @@
+NAMMA YATRI PRODUCT FEEDBACK - CLASSIFIER VALIDATION
+
+Matched reviews: 124
+Micro precision: 0.806
+Micro recall: 0.473
+Micro F1-score: 0.596
+Exact match: 36.29%
+
+PER-THEME METRICS
+              theme  manual_support  predicted_support  true_positives  false_positives  false_negatives  precision  recall  f1_score
+      app_usability              22                 14              12                2               10      0.857   0.545     0.667
+      cancellations              11                 16              10                6                1      0.625   0.909     0.741
+   customer_support              19                 14              11                3                8      0.786   0.579     0.667
+   driver_behaviour              16                 10               9                1                7      0.900   0.562     0.692
+           payments               8                  3               2                1                6      0.667   0.250     0.364
+ pickup_reliability              18                  5               5                0               13      1.000   0.278     0.435
+positive_experience              37                 25              20                5               17      0.800   0.541     0.645
+            pricing              36                 11              10                1               26      0.909   0.278     0.426

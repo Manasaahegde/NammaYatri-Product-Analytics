@@ -1,0 +1,29 @@
+relationship 11248629-6f08-42db-aee8-a1f950aa5f33
+	joinOnDateBehavior: datePartOnly
+	fromColumn: reviews_theme_improved.review_date
+	toColumn: LocalDateTable_2ff7d698-e47c-4f94-9d7a-d1a07504e440.Date
+
+relationship ef7fd9d2-ceb3-4a0a-bed6-14115832f5d6
+	joinOnDateBehavior: datePartOnly
+	fromColumn: reviews_theme_improved.collected_at
+	toColumn: LocalDateTable_03561d4b-5f3e-44b8-971e-b8deca8582cb.Date
+
+relationship af818c0a-c2ca-4770-9795-e57182f560ff
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'reviews_analysis_master (2)'.review_date
+	toColumn: LocalDateTable_386b80a5-d9a9-458d-8687-db8ba38d3ab5.Date
+
+relationship 3d0ed7ad-c1e4-4088-b1eb-cf87f2a2d114
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'reviews_analysis_master (2)'.collected_at
+	toColumn: LocalDateTable_5ba78fe0-13f2-49c3-ace2-f39d0709ff91.Date
+
+relationship AutoDetected_69a77e96-d002-4ce3-9361-47fa3534d4d3
+	fromColumn: reviews_theme_improved.review_id
+	toColumn: 'reviews_analysis_master (2)'.review_id
+
+relationship e0aebf45-8656-4098-9ee2-ee9c0981dbbd
+	crossFilteringBehavior: bothDirections
+	fromColumn: ReviewThemes.review_id
+	toColumn: 'reviews_analysis_master (2)'.review_id
+

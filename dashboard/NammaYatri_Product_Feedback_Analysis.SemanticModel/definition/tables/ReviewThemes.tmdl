@@ -1,0 +1,199 @@
+table ReviewThemes
+	lineageTag: 48ab2857-68e8-499b-94bf-2fc56da8a71c
+
+	/// Number of unique review-theme rows; totals can exceed distinct reviews.
+	measure 'Theme Assignment Count' = COUNTROWS(ReviewThemes)
+		formatString: #,##0
+		lineageTag: 6084fa7d-51ea-4252-8631-2a94c72e6672
+
+	/// Number of review-theme rows excluding positive_experience.
+	measure 'Complaint Theme Count' =
+			CALCULATE(
+				[Theme Assignment Count],
+				KEEPFILTERS(ReviewThemes[theme] <> "positive_experience")
+			)
+		formatString: #,##0
+		lineageTag: 24b59bdb-2607-492c-a6ca-f7c9fdb03f71
+
+	/// Dense rank of complaint themes by distinct low-star reviews, retaining current app/date filters.
+	measure 'Complaint Theme Rank by App' =
+			VAR CurrentTheme = SELECTEDVALUE(ReviewThemes[theme])
+			VAR ThemesToRank =
+				FILTER(
+					ALL(ReviewThemes[theme]),
+					ReviewThemes[theme] <> "positive_experience"
+				)
+			VAR CurrentComplaintCount = [Low-Star Reviews Tagged with Complaint Theme]
+			RETURN
+				IF(
+					ISBLANK(CurrentTheme) || CurrentTheme = "positive_experience",
+					BLANK(),
+					RANKX(
+						ThemesToRank,
+						CALCULATE([Low-Star Reviews Tagged with Complaint Theme]),
+						CurrentComplaintCount,
+						DESC,
+						DENSE
+					)
+				)
+		formatString: 0
+		lineageTag: 0ef80189-2135-4746-8e33-95d64a001e83
+
+	/// Distinct low-star reviews tagged with the current complaint theme.
+	measure 'Low-Star Reviews Tagged with Complaint Theme' =
+			VAR CurrentTheme = SELECTEDVALUE(ReviewThemes[theme])
+			VAR ThemeReviewCount =
+				CALCULATE(
+					DISTINCTCOUNT('reviews_analysis_master (2)'[review_id]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					'reviews_analysis_master (2)'[rating] >= 1,
+					'reviews_analysis_master (2)'[rating] <= 2
+				)
+			RETURN
+				IF(
+					ISBLANK(CurrentTheme) || CurrentTheme = "positive_experience",
+					0,
+					COALESCE(ThemeReviewCount, 0)
+				)
+		formatString: #,##0
+		lineageTag: 8315031a-eee7-413c-9cf1-cc7dcd2266eb
+
+	/// Share of all low-star reviews in the current app/date context tagged with this complaint theme.
+	measure 'Theme Share of Low-Star Reviews' =
+			VAR CurrentTheme = SELECTEDVALUE(ReviewThemes[theme])
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR AllLowStarReviews =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					ISBLANK(CurrentTheme) || CurrentTheme = "positive_experience",
+					0,
+					COALESCE(
+						DIVIDE([Low-Star Reviews Tagged with Complaint Theme], AllLowStarReviews),
+						0
+					)
+				)
+		formatString: 0.0%
+		lineageTag: a4964f76-b32b-4380-8f49-f6469544361b
+
+	/// Per-theme low-star count for Namma Yatri, respecting the app slicer.
+	measure 'Namma Yatri Low-Star Theme Count' =
+			IF(
+				SELECTEDVALUE('reviews_analysis_master (2)'[app]) = "Namma Yatri",
+				[Low-Star Reviews Tagged with Complaint Theme],
+				0
+			)
+		formatString: #,##0
+		lineageTag: 9cc5fd5a-9c31-4c84-a064-850b4ec335c1
+
+	/// Per-theme all-low-star share for Namma Yatri, using the shared denominator measure.
+	measure 'Namma Yatri Low-Star Theme Share' =
+			IF(
+				SELECTEDVALUE('reviews_analysis_master (2)'[app]) = "Namma Yatri",
+				[Theme Share of Low-Star Reviews],
+				0
+			)
+		formatString: 0.0%
+		lineageTag: 97f59faf-3dd7-46cb-9f7e-c7521ef71993
+
+	/// Per-theme low-star count for Rapido, respecting the app slicer.
+	measure 'Rapido Low-Star Theme Count' =
+			IF(
+				SELECTEDVALUE('reviews_analysis_master (2)'[app]) = "Rapido",
+				[Low-Star Reviews Tagged with Complaint Theme],
+				0
+			)
+		formatString: #,##0
+		lineageTag: 8b74e21a-171b-4b6d-a1fd-f1a725f08cf2
+
+	/// Per-theme all-low-star share for Rapido, using the shared denominator measure.
+	measure 'Rapido Low-Star Theme Share' =
+			IF(
+				SELECTEDVALUE('reviews_analysis_master (2)'[app]) = "Rapido",
+				[Theme Share of Low-Star Reviews],
+				0
+			)
+		formatString: 0.0%
+		lineageTag: a0ffb3da-4a2c-4c8f-b73d-6bd758f1714f
+
+	column review_id
+		dataType: string
+		lineageTag: c7cfbc49-5766-471b-aead-91495f9a7de2
+		summarizeBy: none
+		sourceColumn: review_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column app
+		dataType: string
+		lineageTag: 4615ac60-cc7e-4f71-9925-a184963f19f8
+		summarizeBy: none
+		sourceColumn: app
+
+		annotation SummarizationSetBy = Automatic
+
+	column rating
+		dataType: int64
+		formatString: 0
+		lineageTag: be38883f-8130-48e8-8c13-35b3969abd2b
+		summarizeBy: sum
+		sourceColumn: rating
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_date
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: df8617c7-9a7a-4423-95a6-bc80854db281
+		summarizeBy: none
+		sourceColumn: review_date
+
+		annotation SummarizationSetBy = Automatic
+
+	column theme
+		dataType: string
+		lineageTag: 862c1f8b-5583-464e-bca0-790b0156d160
+		summarizeBy: none
+		sourceColumn: theme
+
+		annotation SummarizationSetBy = Automatic
+
+	partition ReviewThemes = m
+		mode: import
+		source =
+				let
+				    Source = reviews_theme_improved,
+				    #"Selected Columns" = Table.SelectColumns(Source, {"review_id", "app", "rating", "review_date", "matched_themes"}),
+				    #"Added Theme List" = Table.AddColumn(#"Selected Columns", "theme_list", each
+				        let
+				            Raw = Text.Trim(Text.From([matched_themes])),
+				            Inner = Text.Trim(Raw, {" ", "[", "]"}),
+				            Themes =
+				                if Text.Length(Inner) = 0 then
+				                    {}
+				                else
+				                    List.Transform(
+				                        Text.Split(Inner, ","),
+				                        each Text.Trim(
+				                            Text.From(_),
+				                            {" ", "'", Character.FromNumber(34)}
+				                        )
+				                    )
+				        in
+				            Themes),
+				    #"Removed matched_themes" = Table.RemoveColumns(#"Added Theme List", {"matched_themes"}),
+				    #"Expanded Theme List" = Table.ExpandListColumn(#"Removed matched_themes", "theme_list"),
+				    #"Renamed Theme" = Table.RenameColumns(#"Expanded Theme List", {{"theme_list", "theme"}}),
+				    #"Filtered Empty Themes" = Table.SelectRows(#"Renamed Theme", each [theme] <> null and Text.Trim([theme]) <> ""),
+				    #"Removed Duplicate Combinations" = Table.Distinct(#"Filtered Empty Themes", {"review_id", "theme"})
+				in
+				    #"Removed Duplicate Combinations"
+

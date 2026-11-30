@@ -1,0 +1,1290 @@
+table 'reviews_analysis_master (2)'
+	lineageTag: 6581cd18-e74f-4d43-945b-b3acc65943cb
+
+	/// Distinct review count in the current filter context.
+	measure 'Total Reviews' = DISTINCTCOUNT('reviews_analysis_master (2)'[review_id])
+		formatString: #,##0
+		lineageTag: c710b481-938b-4e77-a034-1bf19e347f85
+
+	/// Mean star rating in the current filter context.
+	measure 'Average Rating' = AVERAGE('reviews_analysis_master (2)'[rating])
+		formatString: 0.0
+		lineageTag: fdc99816-7e54-42c4-bcc5-b2e1e1fc8977
+
+	/// Share of reviews rated 4 or 5, regardless of rating-column filters.
+	measure 'Positive Rating Percentage' =
+			VAR TotalInContext =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating])
+				)
+			VAR PositiveInContext =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					'reviews_analysis_master (2)'[rating] >= 4,
+					'reviews_analysis_master (2)'[rating] <= 5
+				)
+			RETURN
+				DIVIDE(PositiveInContext, TotalInContext)
+		formatString: 0.0%
+		lineageTag: 7a567805-54a3-446d-a3fd-0ec97aa347e6
+
+	/// Share of reviews rated 1 or 2, regardless of rating-column filters.
+	measure 'Negative Rating Percentage' =
+			VAR TotalInContext =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating])
+				)
+			VAR NegativeInContext =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					'reviews_analysis_master (2)'[rating] >= 1,
+					'reviews_analysis_master (2)'[rating] <= 2
+				)
+			RETURN
+				DIVIDE(NegativeInContext, TotalInContext)
+		formatString: 0.0%
+		lineageTag: 5e12b4a0-c70d-4fcf-9ea1-31b8b855749d
+
+	/// Distinct review count rated 1 or 2 in the current app/date context.
+	measure 'Negative Review Count' =
+			CALCULATE(
+				[Total Reviews],
+				REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+				'reviews_analysis_master (2)'[rating] >= 1,
+				'reviews_analysis_master (2)'[rating] <= 2
+			)
+		formatString: #,##0
+		lineageTag: a2696631-f182-4ab5-bf6c-2bdfe44db6e8
+
+	/// Distinct reviews whose theme classification status is classified.
+	measure 'Classified Review Count' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR EligibleReviewIds =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[review_id]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app]),
+					'reviews_analysis_master (2)'[suitable_for_themes] = TRUE()
+				)
+			RETURN
+				CALCULATE(
+					DISTINCTCOUNT(reviews_theme_improved[review_id]),
+					KEEPFILTERS(reviews_theme_improved[classification_status] = "classified"),
+					TREATAS(EligibleReviewIds, reviews_theme_improved[review_id])
+				)
+		formatString: #,##0
+		lineageTag: 24e26154-9783-470e-beb5-2fd841586cd9
+
+	/// Earliest and latest review dates in the current app/date context.
+	measure 'Review Date Span' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR FirstReviewDate =
+				CALCULATE(
+					MIN('reviews_analysis_master (2)'[review_date]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LastReviewDate =
+				CALCULATE(
+					MAX('reviews_analysis_master (2)'[review_date]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					ISBLANK(FirstReviewDate) || ISBLANK(LastReviewDate),
+					BLANK(),
+					FORMAT(FirstReviewDate, "dd MMM yyyy")
+						& " to "
+						& FORMAT(LastReviewDate, "dd MMM yyyy")
+				)
+		lineageTag: ce0d2eb6-14ec-48d6-83e5-1132fedd11dc
+
+	/// Distinct reviews eligible for theme classification in the current app/date context.
+	measure 'Eligible Review Count' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				CALCULATE(
+					DISTINCTCOUNT('reviews_analysis_master (2)'[review_id]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app]),
+					'reviews_analysis_master (2)'[suitable_for_themes] = TRUE()
+				)
+		formatString: #,##0
+		lineageTag: dcc3f61c-5d0f-4163-a581-0110fda4b07c
+
+	/// Classified eligible reviews divided by all eligible reviews in the current app/date context.
+	measure 'Theme Coverage %' = DIVIDE([Classified Review Count], [Eligible Review Count])
+		formatString: 0.0%
+		lineageTag: 5da01708-96de-4234-830c-bbd70c286a84
+
+	/// Low-star reviews with no theme in the current app/date context.
+	measure 'Unclassified Low-Star Review Count' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR LowStarReviewIds =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[review_id]),
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app]),
+					'reviews_analysis_master (2)'[rating] >= 1,
+					'reviews_analysis_master (2)'[rating] <= 2
+				)
+			VAR ThemedReviewIds =
+				CALCULATETABLE(
+					VALUES(ReviewThemes[review_id]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(LowStarReviewIds, ReviewThemes[review_id]),
+					TREATAS(AppsInContext, ReviewThemes[app])
+				)
+			RETURN
+				COUNTROWS(EXCEPT(LowStarReviewIds, ThemedReviewIds))
+		formatString: #,##0
+		lineageTag: 2bd412a2-dc05-434e-b30a-43fee85ee980
+
+	/// Slicer-aware review, rating, theme-share, coverage, and collection-window summary by app.
+	measure 'Overview Dynamic Takeaways' =
+			VAR SelectedApps = VALUES('reviews_analysis_master (2)'[app])
+			VAR NammaSelected = CONTAINS(SelectedApps, 'reviews_analysis_master (2)'[app], "Namma Yatri")
+			VAR RapidoSelected = CONTAINS(SelectedApps, 'reviews_analysis_master (2)'[app], "Rapido")
+			VAR NammaBullet =
+				IF(
+					NammaSelected,
+					UNICHAR(8226)
+						& " Namma Yatri: "
+						& FORMAT(CALCULATE([Total Reviews], REMOVEFILTERS('reviews_analysis_master (2)'[rating]), REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "#,##0")
+						& " reviews; average "
+						& FORMAT(CALCULATE([Average Rating], REMOVEFILTERS('reviews_analysis_master (2)'[rating]), REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "0.00")
+						& "; low-star "
+						& FORMAT(CALCULATE([Negative Rating Percentage], REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "0.0%")
+						& "; cancellations "
+						& FORMAT(CALCULATE([Theme Share of Low-Star Reviews], ReviewThemes[theme] = "cancellations", 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "0.0%")
+						& " ("
+						& FORMAT(CALCULATE([Low-Star Reviews Tagged with Complaint Theme], ReviewThemes[theme] = "cancellations", 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "#,##0")
+						& "/"
+						& FORMAT(CALCULATE([Negative Review Count], REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Namma Yatri"), "#,##0")
+						& ")",
+					UNICHAR(8226) & " Namma Yatri is outside the current app selection."
+				)
+			VAR RapidoBullet =
+				IF(
+					RapidoSelected,
+					UNICHAR(8226)
+						& " Rapido: "
+						& FORMAT(CALCULATE([Total Reviews], REMOVEFILTERS('reviews_analysis_master (2)'[rating]), REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Rapido"), "#,##0")
+						& " reviews; average "
+						& FORMAT(CALCULATE([Average Rating], REMOVEFILTERS('reviews_analysis_master (2)'[rating]), REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Rapido"), "0.00")
+						& "; low-star "
+						& FORMAT(CALCULATE([Negative Rating Percentage], REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Rapido"), "0.0%")
+						& "; cancellations "
+						& FORMAT(CALCULATE([Theme Share of Low-Star Reviews], ReviewThemes[theme] = "cancellations", 'reviews_analysis_master (2)'[app] = "Rapido"), "0.0%")
+						& " ("
+						& FORMAT(CALCULATE([Low-Star Reviews Tagged with Complaint Theme], ReviewThemes[theme] = "cancellations", 'reviews_analysis_master (2)'[app] = "Rapido"), "#,##0")
+						& "/"
+						& FORMAT(CALCULATE([Negative Review Count], REMOVEFILTERS(ReviewThemes), 'reviews_analysis_master (2)'[app] = "Rapido"), "#,##0")
+						& ")",
+					UNICHAR(8226) & " Rapido is outside the current app selection."
+				)
+			VAR CoverageSummary =
+				CONCATENATEX(
+					VALUES('reviews_analysis_master (2)'[app]),
+					VAR ClassifiedCount = CALCULATE([Classified Review Count])
+					VAR EligibleCount = CALCULATE([Eligible Review Count])
+					RETURN
+						'reviews_analysis_master (2)'[app]
+							& " "
+							& FORMAT(DIVIDE(ClassifiedCount, EligibleCount), "0.0%")
+							& " ("
+							& FORMAT(ClassifiedCount, "#,##0")
+							& "/"
+							& FORMAT(EligibleCount, "#,##0")
+							& ")",
+					" | "
+				)
+			VAR WindowSummary =
+				CONCATENATEX(
+					VALUES('reviews_analysis_master (2)'[app]),
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR FirstReviewDate =
+						CALCULATE(
+							MIN('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS(ReviewThemes)
+						)
+					VAR LastReviewDate =
+						CALCULATE(
+							MAX('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS(ReviewThemes)
+						)
+					RETURN
+						AppName
+							& " "
+							& FORMAT(FirstReviewDate, "dd MMM")
+							& " to "
+							& FORMAT(LastReviewDate, "dd MMM"),
+					" | "
+				)
+			RETURN
+				NammaBullet
+					& UNICHAR(10)
+					& RapidoBullet
+					& UNICHAR(10)
+					& UNICHAR(8226)
+					& " Theme coverage (classified eligible / eligible): "
+					& CoverageSummary
+					& ". Collection windows: "
+					& WindowSummary
+					& ". Sample sizes differ; theme shares use all low-star reviews in the current app/date context."
+		lineageTag: f147cc85-6f8e-4c44-8070-d6868ef9a829
+
+	/// Slicer-aware comparison of selected complaint-theme shares and distinct review counts.
+	measure 'Where They Differ Text' =
+			VAR SelectedAppCount = COUNTROWS(VALUES('reviews_analysis_master (2)'[app]))
+			VAR NyLowStarCount =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes[theme]),
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoLowStarCount =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes[theme]),
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NyCancellationCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "cancellations",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoCancellationCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "cancellations",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NySupportCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "customer_support",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoSupportCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "customer_support",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NyPricingCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "pricing",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoPricingCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					ReviewThemes[theme] = "pricing",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NyCancellationShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "cancellations",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoCancellationShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "cancellations",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NySupportShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "customer_support",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoSupportShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "customer_support",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			VAR NyPricingShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "pricing",
+					'reviews_analysis_master (2)'[app] = "Namma Yatri"
+				)
+			VAR RapidoPricingShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					ReviewThemes[theme] = "pricing",
+					'reviews_analysis_master (2)'[app] = "Rapido"
+				)
+			RETURN
+				IF(
+					SelectedAppCount <> 2,
+					"Select both apps to compare theme shares. The synchronized date context remains applied.",
+					UNICHAR(8226) & " Cancellation share: Namma Yatri "
+						& FORMAT(NyCancellationShare, "0.0%")
+						& " ("
+						& FORMAT(NyCancellationCount, "#,##0")
+						& "/"
+						& FORMAT(NyLowStarCount, "#,##0")
+						& "); Rapido "
+						& FORMAT(RapidoCancellationShare, "0.0%")
+						& " ("
+						& FORMAT(RapidoCancellationCount, "#,##0")
+						& "/"
+						& FORMAT(RapidoLowStarCount, "#,##0")
+						& "); gap "
+						& FORMAT(NyCancellationShare - RapidoCancellationShare, "+0.0%;-0.0%;0.0%")
+						& UNICHAR(10)
+						& UNICHAR(8226) & " Customer support share: Namma Yatri "
+						& FORMAT(NySupportShare, "0.0%")
+						& " ("
+						& FORMAT(NySupportCount, "#,##0")
+						& "/"
+						& FORMAT(NyLowStarCount, "#,##0")
+						& "); Rapido "
+						& FORMAT(RapidoSupportShare, "0.0%")
+						& " ("
+						& FORMAT(RapidoSupportCount, "#,##0")
+						& "/"
+						& FORMAT(RapidoLowStarCount, "#,##0")
+						& "); gap "
+						& FORMAT(NySupportShare - RapidoSupportShare, "+0.0%;-0.0%;0.0%")
+						& UNICHAR(10)
+						& UNICHAR(8226) & " Pricing share: Namma Yatri "
+						& FORMAT(NyPricingShare, "0.0%")
+						& " ("
+						& FORMAT(NyPricingCount, "#,##0")
+						& "/"
+						& FORMAT(NyLowStarCount, "#,##0")
+						& "); Rapido "
+						& FORMAT(RapidoPricingShare, "0.0%")
+						& " ("
+						& FORMAT(RapidoPricingCount, "#,##0")
+						& "/"
+						& FORMAT(RapidoLowStarCount, "#,##0")
+						& "); gap "
+						& FORMAT(RapidoPricingShare - NyPricingShare, "+0.0%;-0.0%;0.0%")
+						& UNICHAR(10)
+						& UNICHAR(8226)
+						& " Theme counts below 10 are directional only."
+				)
+		lineageTag: fcdd0829-61b0-477e-8aea-5233e32aebab
+
+	/// Current sample sizes, review-date spans, and app-specific theme coverage.
+	measure 'Comparison Limitations Text' =
+			VAR AppSummary =
+				CONCATENATEX(
+					VALUES('reviews_analysis_master (2)'[app]),
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							[Total Reviews],
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS(ReviewThemes),
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR SampleAverage =
+						CALCULATE(
+							[Average Rating],
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS(ReviewThemes),
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR LowStarShare =
+						CALCULATE(
+							[Negative Rating Percentage],
+							REMOVEFILTERS(ReviewThemes),
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR FirstReviewDate =
+						CALCULATE(
+							MIN('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS(ReviewThemes),
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR LastReviewDate =
+						CALCULATE(
+							MAX('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[review_date]),
+							REMOVEFILTERS(ReviewThemes),
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR Coverage =
+						CALCULATE(
+							[Theme Coverage %],
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR ClassifiedCount =
+						CALCULATE(
+							[Classified Review Count],
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					VAR EligibleCount =
+						CALCULATE(
+							[Eligible Review Count],
+							'reviews_analysis_master (2)'[app] = AppName
+						)
+					RETURN
+						UNICHAR(8226)
+							& " "
+							& AppName
+							& ": "
+							& FORMAT(ReviewCount, "#,##0")
+							& " reviews; average rating "
+							& FORMAT(SampleAverage, "0.00")
+							& "; low-star share "
+							& FORMAT(LowStarShare, "0.0%")
+							& "; dates "
+							& FORMAT(FirstReviewDate, "dd MMM yyyy")
+							& " to "
+							& FORMAT(LastReviewDate, "dd MMM yyyy")
+							& "; theme coverage "
+							& FORMAT(Coverage, "0.0%")
+							& " ("
+							& FORMAT(ClassifiedCount, "#,##0")
+							& "/"
+							& FORMAT(EligibleCount, "#,##0")
+							& ")"
+							& ".",
+					UNICHAR(10)
+				)
+			RETURN
+				UNICHAR(8226)
+					& " Sample sizes and collection windows differ."
+					& UNICHAR(10)
+					& AppSummary
+					& UNICHAR(10)
+					& UNICHAR(8226)
+					& " Theme coverage is classified eligible / eligible and is limited/unequal."
+					& UNICHAR(10)
+					& UNICHAR(8226)
+					& " Themes can overlap; counts below 10 are directional only. Results describe the available sample, not service-wide performance."
+		lineageTag: 71677ff0-6a4c-4c08-a219-b291ab324841
+
+	/// Dynamic low-star theme evidence and proposed success metrics for the recommendation hypotheses.
+	measure 'Recommendation Evidence Text' =
+			VAR AppsInContext = VALUES('reviews_analysis_master (2)'[app])
+			VAR PricingEvidence =
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							[Low-Star Reviews Tagged with Complaint Theme],
+							ReviewThemes[theme] = "pricing"
+						)
+					VAR ThemeShare =
+						CALCULATE(
+							[Theme Share of Low-Star Reviews],
+							ReviewThemes[theme] = "pricing"
+						)
+					RETURN
+						AppName & " " & FORMAT(ThemeShare, "0.0%") & " (" & FORMAT(ReviewCount, "#,##0") & ")",
+					" | "
+				)
+			VAR CancellationEvidence =
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							[Low-Star Reviews Tagged with Complaint Theme],
+							ReviewThemes[theme] = "cancellations"
+						)
+					VAR ThemeShare =
+						CALCULATE(
+							[Theme Share of Low-Star Reviews],
+							ReviewThemes[theme] = "cancellations"
+						)
+					RETURN
+						AppName & " " & FORMAT(ThemeShare, "0.0%") & " (" & FORMAT(ReviewCount, "#,##0") & ")",
+					" | "
+				)
+			VAR SupportEvidence =
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							[Low-Star Reviews Tagged with Complaint Theme],
+							ReviewThemes[theme] = "customer_support"
+						)
+					VAR ThemeShare =
+						CALCULATE(
+							[Theme Share of Low-Star Reviews],
+							ReviewThemes[theme] = "customer_support"
+						)
+					RETURN
+						AppName & " " & FORMAT(ThemeShare, "0.0%") & " (" & FORMAT(ReviewCount, "#,##0") & ")",
+					" | "
+				)
+			VAR PickupEvidence =
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							[Low-Star Reviews Tagged with Complaint Theme],
+							ReviewThemes[theme] = "pickup_reliability"
+						)
+					VAR ThemeShare =
+						CALCULATE(
+							[Theme Share of Low-Star Reviews],
+							ReviewThemes[theme] = "pickup_reliability"
+						)
+					RETURN
+						AppName & " " & FORMAT(ThemeShare, "0.0%") & " (" & FORMAT(ReviewCount, "#,##0") & ")",
+					" | "
+				)
+			VAR UsabilityPaymentsEvidence =
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR ReviewCount =
+						CALCULATE(
+							DISTINCTCOUNT('reviews_analysis_master (2)'[review_id]),
+							REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+							'reviews_analysis_master (2)'[rating] >= 1,
+							'reviews_analysis_master (2)'[rating] <= 2,
+							REMOVEFILTERS(ReviewThemes[theme]),
+							ReviewThemes[theme] IN {"app_usability", "payments"}
+						)
+					VAR Denominator =
+						CALCULATE(
+							[Negative Review Count],
+							REMOVEFILTERS(ReviewThemes[theme])
+						)
+					RETURN
+						AppName
+							& " "
+							& FORMAT(DIVIDE(ReviewCount, Denominator), "0.0%")
+							& " ("
+							& FORMAT(ReviewCount, "#,##0")
+							& ")",
+					" | "
+				)
+			RETURN
+				"Evidence uses distinct low-star reviews tagged with each issue; the denominator is all low-star reviews in the current app/date context."
+					& UNICHAR(10)
+					& "Pricing / fare clarity — "
+					& PricingEvidence
+					& "; investigate estimate-to-final fare differences; proposed metric: fare-estimate error rate."
+					& UNICHAR(10)
+					& "Cancellations — "
+					& CancellationEvidence
+					& "; examine post-acceptance cancellations and matching delays; proposed metrics: post-acceptance cancellation rate and time-to-match."
+					& UNICHAR(10)
+					& "Customer support — "
+					& SupportEvidence
+					& "; examine unresolved complaints and repeat contacts; proposed metrics: first-response time, resolution time, and recontact rate."
+					& UNICHAR(10)
+					& "Pickup reliability — "
+					& PickupEvidence
+					& "; investigate long waits and failed matches; proposed metrics: pickup wait time and driver acceptance rate."
+					& UNICHAR(10)
+					& "App usability / payments — "
+					& UsabilityPaymentsEvidence
+					& "; review booking or payment friction; proposed metrics: booking/payment error rate and refund completion time."
+					& UNICHAR(10)
+					& "Analyst judgement: hypotheses to validate, not measurements. Impact and Effort are not plotted because this measures-only scope does not include a Recommendations table."
+		lineageTag: d69b3c8c-12c3-4007-aad9-799f1c557654
+
+	/// Share of all low-star reviews in the current app/date context with no assigned theme.
+	measure 'Unclassified Low-Star Review Share' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR UnclassifiedLowStarReviews =
+				CALCULATE(
+					[Unclassified Low-Star Review Count],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app])
+				)
+			VAR AllLowStarReviews =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS(AppsInContext, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				COALESCE(DIVIDE(UnclassifiedLowStarReviews, AllLowStarReviews), 0)
+		formatString: 0.0%
+		lineageTag: 3c45d388-44fa-4daa-bcc9-26be7df0b51a
+
+	/// Per-app low-star count and share with no theme, retaining date and app slicers.
+	measure 'Unclassified Low-Star Review Summary' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				CONCATENATEX(
+					AppsInContext,
+					VAR AppName = 'reviews_analysis_master (2)'[app]
+					VAR UnclassifiedCount =
+						CALCULATE(
+							[Unclassified Low-Star Review Count],
+							REMOVEFILTERS(ReviewThemes),
+							TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+						)
+					VAR LowStarCount =
+						CALCULATE(
+							[Negative Review Count],
+							REMOVEFILTERS(ReviewThemes),
+							TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+						)
+					RETURN
+						AppName
+							& " "
+							& FORMAT(UnclassifiedCount, "#,##0")
+							& "/"
+							& FORMAT(LowStarCount, "#,##0")
+							& " ("
+							& FORMAT(DIVIDE(UnclassifiedCount, LowStarCount), "0.0%")
+							& ")",
+					" | ",
+					'reviews_analysis_master (2)'[app],
+					ASC
+				)
+		lineageTag: a2374d95-5bc5-49f4-9fef-71d77e317364
+
+	/// Whole-number text for the Overview KPI so card display units cannot abbreviate it.
+	measure 'Reviews Analysed Display' = FORMAT([Total Reviews], "#,##0")
+		lineageTag: 5e58bf61-2e71-4d02-9752-7350c452ae3c
+
+	/// One-line Namma Yatri takeaway for the Overview card.
+	measure 'Overview Takeaway Namma Yatri' =
+			VAR AppsAllowed =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR IsSelected = CONTAINS(AppsAllowed, 'reviews_analysis_master (2)'[app], "Namma Yatri")
+			VAR Reviews =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR AverageRating =
+				CALCULATE(
+					[Average Rating],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarShare =
+				CALCULATE(
+					[Negative Rating Percentage],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR CancellationCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					REMOVEFILTERS(ReviewThemes),
+					ReviewThemes[theme] = "cancellations",
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarCount =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR CancellationShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					REMOVEFILTERS(ReviewThemes),
+					ReviewThemes[theme] = "cancellations",
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					IsSelected,
+					UNICHAR(8226) & " Namma Yatri: "
+						& FORMAT(Reviews, "#,##0")
+						& " reviews | avg "
+						& FORMAT(AverageRating, "0.00")
+						& " | low-star "
+						& FORMAT(LowStarShare, "0.0%")
+						& " | cancellations "
+						& FORMAT(CancellationShare, "0.0%")
+						& " ("
+						& FORMAT(CancellationCount, "#,##0")
+						& "/"
+						& FORMAT(LowStarCount, "#,##0")
+						& ")",
+					"Namma Yatri is excluded by the current App filter."
+				)
+		lineageTag: 574e8a70-b108-4f37-842f-ff94bb367810
+
+	/// One-line Rapido takeaway for the Overview card.
+	measure 'Overview Takeaway Rapido' =
+			VAR AppsAllowed =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR IsSelected = CONTAINS(AppsAllowed, 'reviews_analysis_master (2)'[app], "Rapido")
+			VAR Reviews =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR AverageRating =
+				CALCULATE(
+					[Average Rating],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarShare =
+				CALCULATE(
+					[Negative Rating Percentage],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR CancellationCount =
+				CALCULATE(
+					[Low-Star Reviews Tagged with Complaint Theme],
+					REMOVEFILTERS(ReviewThemes),
+					ReviewThemes[theme] = "cancellations",
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarCount =
+				CALCULATE(
+					[Negative Review Count],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR CancellationShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					REMOVEFILTERS(ReviewThemes),
+					ReviewThemes[theme] = "cancellations",
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					IsSelected,
+					UNICHAR(8226) & " Rapido: "
+						& FORMAT(Reviews, "#,##0")
+						& " reviews | avg "
+						& FORMAT(AverageRating, "0.00")
+						& " | low-star "
+						& FORMAT(LowStarShare, "0.0%")
+						& " | cancellations "
+						& FORMAT(CancellationShare, "0.0%")
+						& " ("
+						& FORMAT(CancellationCount, "#,##0")
+						& "/"
+						& FORMAT(LowStarCount, "#,##0")
+						& ")",
+					"Rapido is excluded by the current App filter."
+				)
+		lineageTag: 4de61d7b-b133-4f15-aac5-1436d15c7b8e
+
+	/// One-line overall eligible-review theme coverage with the underlying counts.
+	measure 'Overview Takeaway Eligible Coverage' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				UNICHAR(8226) & " Eligible theme coverage (classified/eligible): "
+					& CONCATENATEX(
+						AppsInContext,
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR Classified =
+							CALCULATE(
+								[Classified Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Eligible =
+							CALCULATE(
+								[Eligible Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(DIVIDE(Classified, Eligible), "0.0%")
+								& " ("
+								& FORMAT(Classified, "#,##0")
+								& "/"
+								& FORMAT(Eligible, "#,##0")
+								& ")",
+						" | "
+					)
+		lineageTag: 9be7e5df-4504-49e3-8e17-edf0718a75ef
+
+	/// One-line low-star tag coverage makes the smaller classified sample explicit.
+	measure 'Overview Takeaway Low-Star Coverage' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				"Low-star tagged/all low-star: "
+					& CONCATENATEX(
+						AppsInContext,
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR LowStar =
+							CALCULATE(
+								[Negative Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Unclassified =
+							CALCULATE(
+								[Unclassified Low-Star Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Tagged = MAX(0, LowStar - Unclassified)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(Tagged, "#,##0")
+								& "/"
+								& FORMAT(LowStar, "#,##0")
+								& " ("
+								& FORMAT(DIVIDE(Tagged, LowStar), "0.0%")
+								& ")",
+						" | "
+					)
+		lineageTag: 1c525cd8-1c96-4af7-963e-81dfd4c48821
+
+	/// Dynamic one-line theme comparison for a card filtered to one complaint theme.
+	measure 'Theme Comparison Line' =
+			VAR CurrentTheme = SELECTEDVALUE(ReviewThemes[theme])
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR ThemeLabel =
+				SWITCH(
+					CurrentTheme,
+					"cancellations", "Cancellations",
+					"customer_support", "Customer support",
+					"pricing", "Pricing",
+					"Theme"
+				)
+			RETURN
+				IF(
+					ISBLANK(CurrentTheme) || CurrentTheme = "positive_experience",
+					BLANK(),
+					UNICHAR(8226) & " " & ThemeLabel & ": "
+						& CONCATENATEX(
+							AppsInContext,
+							VAR AppName = 'reviews_analysis_master (2)'[app]
+							VAR ThemeCount =
+								CALCULATE(
+									[Low-Star Reviews Tagged with Complaint Theme],
+									REMOVEFILTERS(ReviewThemes),
+									TREATAS({CurrentTheme}, ReviewThemes[theme]),
+									TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+								)
+							VAR LowStarCount =
+								CALCULATE(
+									[Negative Review Count],
+									REMOVEFILTERS(ReviewThemes),
+									TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+								)
+							VAR ThemeShare =
+								CALCULATE(
+									[Theme Share of Low-Star Reviews],
+									REMOVEFILTERS(ReviewThemes),
+									TREATAS({CurrentTheme}, ReviewThemes[theme]),
+									TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+								)
+							RETURN
+								AppName
+									& " "
+									& FORMAT(ThemeShare, "0.0%")
+									& " ("
+									& FORMAT(ThemeCount, "#,##0")
+									& "/"
+									& FORMAT(LowStarCount, "#,##0")
+									& ")",
+							" vs ",
+							'reviews_analysis_master (2)'[app],
+							ASC
+						)
+				)
+		lineageTag: 19e6b96d-e65e-4e8d-92a5-66104870284b
+
+	/// App-specific limitation line with the selected-period sample size and rating.
+	measure 'Comparison Limitation Namma Yatri' =
+			VAR AppsAllowed =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR IsSelected = CONTAINS(AppsAllowed, 'reviews_analysis_master (2)'[app], "Namma Yatri")
+			VAR Reviews =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR AverageRating =
+				CALCULATE(
+					[Average Rating],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarShare =
+				CALCULATE(
+					[Negative Rating Percentage],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Namma Yatri"}, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					IsSelected,
+					UNICHAR(8226) & " Namma Yatri: "
+						& FORMAT(Reviews, "#,##0")
+						& " reviews | avg "
+						& FORMAT(AverageRating, "0.00")
+						& " | low-star "
+						& FORMAT(LowStarShare, "0.0%"),
+					"Namma Yatri is excluded by the current App filter."
+				)
+		lineageTag: 39c41f19-2671-487e-8681-a158e70b6a41
+
+	/// App-specific limitation line with the selected-period sample size and rating.
+	measure 'Comparison Limitation Rapido' =
+			VAR AppsAllowed =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			VAR IsSelected = CONTAINS(AppsAllowed, 'reviews_analysis_master (2)'[app], "Rapido")
+			VAR Reviews =
+				CALCULATE(
+					[Total Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR AverageRating =
+				CALCULATE(
+					[Average Rating],
+					REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			VAR LowStarShare =
+				CALCULATE(
+					[Negative Rating Percentage],
+					REMOVEFILTERS(ReviewThemes),
+					TREATAS({"Rapido"}, 'reviews_analysis_master (2)'[app])
+				)
+			RETURN
+				IF(
+					IsSelected,
+					UNICHAR(8226) & " Rapido: "
+						& FORMAT(Reviews, "#,##0")
+						& " reviews | avg "
+						& FORMAT(AverageRating, "0.00")
+						& " | low-star "
+						& FORMAT(LowStarShare, "0.0%"),
+					"Rapido is excluded by the current App filter."
+				)
+		lineageTag: 0fe2f473-0aa1-435a-a73f-b97768b72eaa
+
+	/// Full-source collection window for each selected app, independent of the date slicer.
+	measure 'Comparison Limitation Collection Windows' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				"Collection windows: "
+					& CONCATENATEX(
+						AppsInContext,
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR FirstReviewDate =
+							CALCULATE(
+								MIN('reviews_analysis_master (2)'[review_date]),
+								REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+								REMOVEFILTERS('reviews_analysis_master (2)'[review_date]),
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR LastReviewDate =
+							CALCULATE(
+								MAX('reviews_analysis_master (2)'[review_date]),
+								REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+								REMOVEFILTERS('reviews_analysis_master (2)'[review_date]),
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(FirstReviewDate, "dd MMM")
+								& "–"
+								& FORMAT(LastReviewDate, "dd MMM"),
+						" | "
+					)
+		lineageTag: 732e5055-7697-4a46-9e2e-6b5b54f44bc7
+
+	/// Eligible-review coverage by app, with classified/eligible counts.
+	measure 'Comparison Limitation Eligible Coverage' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				"Eligible theme coverage (classified/eligible): "
+					& CONCATENATEX(
+						AppsInContext,
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR Classified =
+							CALCULATE(
+								[Classified Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Eligible =
+							CALCULATE(
+								[Eligible Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(DIVIDE(Classified, Eligible), "0.0%")
+								& " ("
+								& FORMAT(Classified, "#,##0")
+								& "/"
+								& FORMAT(Eligible, "#,##0")
+								& ")",
+						" | "
+					)
+		lineageTag: 5e03c564-fc3d-41c5-8744-c416278a0594
+
+	/// Low-star classification coverage by app, with tagged/all-low-star counts.
+	measure 'Comparison Limitation Low-Star Coverage' =
+			VAR AppsInContext =
+				CALCULATETABLE(
+					VALUES('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[theme])
+				)
+			RETURN
+				UNICHAR(8226) & " Low-star tagged/all: "
+					& CONCATENATEX(
+						AppsInContext,
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR LowStar =
+							CALCULATE(
+								[Negative Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Unclassified =
+							CALCULATE(
+								[Unclassified Low-Star Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								TREATAS({AppName}, 'reviews_analysis_master (2)'[app])
+							)
+						VAR Tagged = MAX(0, LowStar - Unclassified)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(Tagged, "#,##0")
+								& "/"
+								& FORMAT(LowStar, "#,##0")
+								& " ("
+								& FORMAT(DIVIDE(Tagged, LowStar), "0.0%")
+								& ")",
+						" | "
+					)
+		lineageTag: 9c6a9c11-8079-4c8f-8733-c2784a43d21d
+
+	/// Namma Yatri theme share minus Rapido theme share, preserving the current theme and date context.
+	measure 'Theme Share Gap (Namma Yatri minus Rapido)' =
+			VAR NammaYatriShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[app]),
+					'reviews_analysis_master (2)'[app] = "Namma Yatri",
+					ReviewThemes[app] = "Namma Yatri"
+				)
+			VAR RapidoShare =
+				CALCULATE(
+					[Theme Share of Low-Star Reviews],
+					REMOVEFILTERS('reviews_analysis_master (2)'[app]),
+					REMOVEFILTERS(ReviewThemes[app]),
+					'reviews_analysis_master (2)'[app] = "Rapido",
+					ReviewThemes[app] = "Rapido"
+				)
+			RETURN
+				NammaYatriShare - RapidoShare
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: b16c7bb1-5fcb-47a2-9659-d574a13da02e
+
+	column app
+		dataType: string
+		lineageTag: ecd1fad4-6b0f-41a0-994d-6feba8a8666d
+		summarizeBy: none
+		sourceColumn: app
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_id
+		dataType: string
+		lineageTag: 6f818b55-4b83-453f-89b3-6f8238368321
+		summarizeBy: none
+		sourceColumn: review_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column rating
+		dataType: int64
+		formatString: 0
+		lineageTag: 7db86f37-99b7-4452-ad61-105091b29454
+		summarizeBy: sum
+		sourceColumn: rating
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_text
+		dataType: string
+		lineageTag: 8140c5f7-0a67-43a0-abc4-2ae086cc854f
+		summarizeBy: none
+		sourceColumn: review_text
+
+		annotation SummarizationSetBy = Automatic
+
+	column review_date
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: f10eda8e-140f-48bc-9f38-c66955f0e683
+		summarizeBy: none
+		sourceColumn: review_date
+
+		variation Variation
+			isDefault
+			relationship: af818c0a-c2ca-4770-9795-e57182f560ff
+			defaultHierarchy: LocalDateTable_386b80a5-d9a9-458d-8687-db8ba38d3ab5.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column app_version
+		dataType: string
+		lineageTag: 212c8f2b-0c4c-418e-8ac0-c4a692b4df33
+		summarizeBy: none
+		sourceColumn: app_version
+
+		annotation SummarizationSetBy = Automatic
+
+	column language
+		dataType: string
+		lineageTag: a19c409e-f9ae-4949-a176-924ac3b52e38
+		summarizeBy: none
+		sourceColumn: language
+
+		annotation SummarizationSetBy = Automatic
+
+	column collected_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 56516eda-b83d-40b1-bbb6-72ff14486644
+		summarizeBy: none
+		sourceColumn: collected_at
+
+		variation Variation
+			isDefault
+			relationship: 3d0ed7ad-c1e4-4088-b1eb-cf87f2a2d114
+			defaultHierarchy: LocalDateTable_5ba78fe0-13f2-49c3-ace2-f39d0709ff91.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_month
+		dataType: string
+		lineageTag: c51b1505-440f-4c0b-ab57-633872e132b4
+		summarizeBy: none
+		sourceColumn: year_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column suitable_for_themes
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 0fc56acf-728f-44b2-a366-f153eaad05a8
+		summarizeBy: none
+		sourceColumn: suitable_for_themes
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'reviews_analysis_master (2)' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("D:\Tech-Portfolio\NammaYatri-Product-Analytics\data\processed\reviews_analysis_master.csv"),[Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"app", type text}, {"review_id", type text}, {"rating", Int64.Type}, {"review_text", type text}, {"review_date", type datetime}, {"app_version", type text}, {"language", type text}, {"collected_at", type datetime}, {"year_month", type text}, {"suitable_for_themes", type logical}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

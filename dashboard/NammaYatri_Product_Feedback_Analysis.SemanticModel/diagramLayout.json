@@ -1,0 +1,73 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 50,
+            "y": -25
+          },
+          "nodeIndex": "reviews_theme_improved",
+          "nodeLineageTag": "7ee2dd40-8660-44cb-83a7-6db0055c1ee3",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 284,
+            "y": 25
+          },
+          "nodeIndex": "reviews_analysis_master (2)",
+          "nodeLineageTag": "6581cd18-e74f-4d43-945b-b3acc65943cb",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 518,
+            "y": 27
+          },
+          "nodeIndex": "Recommendations",
+          "nodeLineageTag": "5f7c74d2-8eb4-4a43-9068-2a994677f0a1",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 802,
+            "y": 25
+          },
+          "nodeIndex": "ReviewThemes",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 82.8125,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

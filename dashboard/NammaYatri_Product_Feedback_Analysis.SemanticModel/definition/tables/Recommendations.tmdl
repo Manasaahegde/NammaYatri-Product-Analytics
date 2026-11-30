@@ -1,0 +1,148 @@
+table Recommendations
+	lineageTag: 5f7c74d2-8eb4-4a43-9068-2a994677f0a1
+
+	measure 'Recommendation Evidence' =
+			VAR ThemeKey = SELECTEDVALUE(Recommendations[evidence_theme])
+			VAR IsIssueRow = ISINSCOPE(Recommendations[issue_number])
+			RETURN
+				IF(
+					NOT(IsIssueRow) || ISBLANK(ThemeKey),
+					BLANK(),
+					CONCATENATEX(
+						VALUES('reviews_analysis_master (2)'[app]),
+						VAR AppName = 'reviews_analysis_master (2)'[app]
+						VAR TaggedReviews =
+							IF(
+								ThemeKey = "app_usability_and_payments",
+								CALCULATE(
+									DISTINCTCOUNT('reviews_analysis_master (2)'[review_id]),
+									REMOVEFILTERS('reviews_analysis_master (2)'[rating]),
+									'reviews_analysis_master (2)'[rating] >= 1,
+									'reviews_analysis_master (2)'[rating] <= 2,
+									REMOVEFILTERS(ReviewThemes[theme]),
+									ReviewThemes[theme] IN {"app_usability", "payments"},
+									'reviews_analysis_master (2)'[app] = AppName
+								),
+								CALCULATE(
+									[Low-Star Reviews Tagged with Complaint Theme],
+									TREATAS({ThemeKey}, ReviewThemes[theme]),
+									'reviews_analysis_master (2)'[app] = AppName
+								)
+							)
+						VAR EligibleLowStarReviews =
+							CALCULATE(
+								[Negative Review Count],
+								REMOVEFILTERS(ReviewThemes),
+								'reviews_analysis_master (2)'[app] = AppName
+							)
+						VAR ThemeShare =
+							IF(
+								ThemeKey = "app_usability_and_payments",
+								DIVIDE(TaggedReviews, EligibleLowStarReviews),
+								CALCULATE(
+									[Theme Share of Low-Star Reviews],
+									TREATAS({ThemeKey}, ReviewThemes[theme]),
+									'reviews_analysis_master (2)'[app] = AppName
+								)
+							)
+						RETURN
+							AppName
+								& " "
+								& FORMAT(ThemeShare, "0.0%")
+								& " ("
+								& FORMAT(TaggedReviews, "#,##0")
+								& ")",
+						" | "
+					)
+				)
+		lineageTag: 81199438-913e-4e50-ba65-c311e7033050
+
+	measure 'Recommendation Success Metrics' =
+			UNICHAR(8226) & " Pricing / fare clarity — fare-estimate error rate and fare-change frequency."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " Cancellations — post-acceptance cancellation rate and time-to-match."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " Customer support — first-response time, resolution time, and recontact rate."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " Pickup reliability — pickup wait time and failed-pickup rate."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " App usability and payments — booking/payment error rate and refund completion time."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " Complaint counts below 10 are directional only."
+				& UNICHAR(10) & UNICHAR(10)
+				& UNICHAR(8226) & " Analyst judgement: hypotheses to validate, not measurements."
+				& UNICHAR(10)
+				& UNICHAR(8226) & " Scatter point offset is visual only; table scores remain unchanged."
+		lineageTag: 69b3d20b-ea74-43dc-8066-ea9cfa84e618
+
+	/// Small, presentation-only horizontal nudge separates the two overlapping analyst estimates.
+	measure 'Scatter Effort (Visual Offset)' =
+			VAR IssueNumber = SELECTEDVALUE(Recommendations[issue_number])
+			VAR EffortScore = SELECTEDVALUE(Recommendations[effort])
+			RETURN
+				SWITCH(
+					IssueNumber,
+					1, EffortScore - 0.3,
+					2, EffortScore + 0.3,
+					EffortScore
+				)
+		formatString: 0.0
+		lineageTag: 491f984e-2bdd-44dc-a907-503e2f6d193c
+
+	column issue_number
+		lineageTag: b6004db9-8eb7-4ea3-8727-6c9598316901
+		isNameInferred
+		sourceColumn: [issue_number]
+
+	column issue
+		lineageTag: 892d1656-32a6-4f16-b7f9-782334190ddb
+		isNameInferred
+		sourceColumn: [issue]
+
+	column evidence_theme
+		lineageTag: 6085887d-5a26-466c-8f40-010dc7112a65
+		isNameInferred
+		sourceColumn: [evidence_theme]
+
+	column metric_it_hurts
+		lineageTag: d1144a6f-f9e9-462c-95db-5c28639b0b0e
+		isNameInferred
+		sourceColumn: [metric_it_hurts]
+
+	column suggested_fix
+		lineageTag: fda37562-9c3c-49d7-a66f-00059bce6923
+		isNameInferred
+		sourceColumn: [suggested_fix]
+
+	column impact
+		lineageTag: 6dc00f34-765b-4a94-b9b4-5b9dad3553bc
+		isNameInferred
+		sourceColumn: [impact]
+
+	column effort
+		lineageTag: 594c5e35-ed53-43ed-8307-dd792cd82ff5
+		isNameInferred
+		sourceColumn: [effort]
+
+	partition Recommendations = calculated
+		mode: import
+		source =
+				DATATABLE(
+					"issue_number", INTEGER,
+					"issue", STRING,
+					"evidence_theme", STRING,
+					"metric_it_hurts", STRING,
+					"suggested_fix", STRING,
+					"impact", INTEGER,
+					"effort", INTEGER,
+					{
+						{1, "Pricing / fare clarity", "pricing", "Fare-estimate error rate", "Show fare components and explain post-booking changes.", 5, 3},
+						{2, "Cancellations", "cancellations", "Post-acceptance cancellation rate", "Reduce avoidable cancellations and surface reassignment status.", 5, 3},
+						{3, "Customer support", "customer_support", "First-response and resolution time", "Add complaint status tracking and measure resolution.", 4, 3},
+						{4, "Pickup reliability", "pickup_reliability", "Pickup wait time and failed-pickup rate", "Improve ETA accuracy and flag unusually long waits.", 3, 4},
+						{5, "App usability and payments", "app_usability_and_payments", "Booking/payment error rate and refund completion time", "Reduce booking friction and clarify payment/refund status.", 2, 2}
+					}
+				)
+
+	annotation PBI_ResultType = Table
+
